@@ -199,16 +199,18 @@ class MusicModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
     }
 
     @ReactMethod
-    fun updateOptions(data: ReadableMap?, callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
+    fun updateOptions(data: ReadableMap?, callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
 
-        val options = Arguments.toBundle(data)
+            val options = Arguments.toBundle(data)
 
-        options?.let {
-            musicService.updateOptions(it)
+            options?.let {
+                musicService.updateOptions(it)
+            }
+
+            callback.resolve(null)
         }
-
-        callback.resolve(null)
     }
 
     @ReactMethod
@@ -283,232 +285,280 @@ class MusicModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
     }
 
     @ReactMethod
-    fun updateMetadataForTrack(index: Int, map: ReadableMap?, callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
+    fun updateMetadataForTrack(index: Int, map: ReadableMap?, callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
 
-        if (index < 0 || index >= musicService.tracks.size) {
-            callback.reject("index_out_of_bounds", "The index is out of bounds")
-        } else {
+            if (index < 0 || index >= musicService.tracks.size) {
+                callback.reject("index_out_of_bounds", "The index is out of bounds")
+            } else {
+                val context: ReactContext = context
+                val track = musicService.tracks[index]
+                track.setMetadata(context, Arguments.toBundle(map), musicService.ratingType)
+                musicService.updateMetadataForTrack(index, track)
+
+                callback.resolve(null)
+            }
+        }
+    }
+
+    @ReactMethod
+    fun updateNowPlayingMetadata(map: ReadableMap?, callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            if (musicService.tracks.isEmpty())
+                callback.reject("no_current_item", "There is no current item in the player")
+
             val context: ReactContext = context
-            val track = musicService.tracks[index]
-            track.setMetadata(context, Arguments.toBundle(map), musicService.ratingType)
-            musicService.updateMetadataForTrack(index, track)
+            val metadata = Arguments.toBundle(map)
+            musicService.updateNotificationMetadata(
+                    metadata?.getString("title"),
+                    metadata?.getString("artist"),
+                    BundleUtils.getUri(context, metadata, "artwork")?.toString()
+            )
 
             callback.resolve(null)
         }
     }
 
     @ReactMethod
-    fun updateNowPlayingMetadata(map: ReadableMap?, callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
+    fun clearNowPlayingMetadata(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
 
-        if (musicService.tracks.isEmpty())
-            callback.reject("no_current_item", "There is no current item in the player")
+            if (musicService.tracks.isEmpty())
+                callback.reject("no_current_item", "There is no current item in the player")
 
-        val context: ReactContext = context
-        val metadata = Arguments.toBundle(map)
-        musicService.updateNotificationMetadata(
-                metadata?.getString("title"),
-                metadata?.getString("artist"),
-                BundleUtils.getUri(context, metadata, "artwork")?.toString()
-        )
-
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun clearNowPlayingMetadata(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        if (musicService.tracks.isEmpty())
-            callback.reject("no_current_item", "There is no current item in the player")
-
-        musicService.clearNotificationMetadata()
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun removeUpcomingTracks(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        musicService.removeUpcomingTracks()
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun skip(index: Int, initialTime: Float, callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        musicService.skip(index)
-
-        if (initialTime >= 0) {
-            musicService.seekTo(initialTime)
-        }
-
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun skipToNext(initialTime: Float, callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        musicService.skipToNext()
-
-        if (initialTime >= 0) {
-            musicService.seekTo(initialTime)
-        }
-
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun skipToPrevious(initialTime: Float, callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        musicService.skipToPrevious()
-
-        if (initialTime >= 0) {
-            musicService.seekTo(initialTime)
-        }
-
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun reset(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        musicService.stopPlayer()
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun play(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        musicService.play()
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun pause(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        musicService.pause()
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun seekTo(seconds: Float, callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        musicService.seekTo(seconds)
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun setVolume(volume: Float, callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        musicService.setVolume(volume)
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun getVolume(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        callback.resolve(musicService.getVolume())
-    }
-
-    @ReactMethod
-    fun setRate(rate: Float, callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        musicService.setRate(rate)
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun getRate(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        callback.resolve(musicService.getRate())
-    }
-
-    @ReactMethod
-    fun setRepeatMode(mode: Int, callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        musicService.setRepeatMode(RepeatMode.fromOrdinal(mode))
-        callback.resolve(null)
-    }
-
-    @ReactMethod
-    fun getRepeatMode(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        callback.resolve(musicService.getRepeatMode().ordinal)
-    }
-
-    @ReactMethod
-    fun getTrack(index: Int, callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-
-        if (index >= 0 && index < musicService.tracks.size) {
-            callback.resolve(Arguments.fromBundle(musicService.tracks[index].originalItem))
-        } else {
+            musicService.clearNotificationMetadata()
             callback.resolve(null)
         }
     }
 
     @ReactMethod
-    fun getQueue(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
+    fun removeUpcomingTracks(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
 
-        callback.resolve(Arguments.fromList(musicService.tracks.map { it.originalItem }))
-    }
-
-    @ReactMethod
-    fun getCurrentTrack(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
-        val currentTrackIndex = musicService.getCurrentTrackIndex()
-        if (currentTrackIndex >= 0 || currentTrackIndex < musicService.tracks.size) {
-            callback.resolve(currentTrackIndex)
-        } else {
+            musicService.removeUpcomingTracks()
             callback.resolve(null)
         }
     }
 
     @ReactMethod
-    fun getDuration(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
+    fun skip(index: Int, initialTime: Float, callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
 
-        callback.resolve(musicService.getDurationInSeconds())
+            musicService.skip(index)
+
+            if (initialTime >= 0) {
+                musicService.seekTo(initialTime)
+            }
+
+            callback.resolve(null)
+        }
     }
 
     @ReactMethod
-    fun getBufferedPosition(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
+    fun skipToNext(initialTime: Float, callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
 
-        callback.resolve(musicService.getBufferedPositionInSeconds())
+            musicService.skipToNext()
+
+            if (initialTime >= 0) {
+                musicService.seekTo(initialTime)
+            }
+
+            callback.resolve(null)
+        }
     }
 
     @ReactMethod
-    fun getPosition(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
+    fun skipToPrevious(initialTime: Float, callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
 
-        callback.resolve(musicService.getPositionInSeconds())
+            musicService.skipToPrevious()
+
+            if (initialTime >= 0) {
+                musicService.seekTo(initialTime)
+            }
+
+            callback.resolve(null)
+        }
     }
 
     @ReactMethod
-    fun getState(callback: Promise) = scope.launch {
-        if (verifyServiceBoundOrReject(callback)) return@launch
+    fun reset(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
 
-        if (!::musicService.isInitialized) {
-            callback.resolve(State.Idle.ordinal)
-        } else {
-            callback.resolve(musicService.event.stateChange.value.asLibState.state)
+            musicService.stopPlayer()
+            callback.resolve(null)
+        }
+    }
+
+    @ReactMethod
+    fun play(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            musicService.play()
+            callback.resolve(null)
+        }
+    }
+
+    @ReactMethod
+    fun pause(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            musicService.pause()
+            callback.resolve(null)
+        }
+    }
+
+    @ReactMethod
+    fun seekTo(seconds: Float, callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            musicService.seekTo(seconds)
+            callback.resolve(null)
+        }
+    }
+
+    @ReactMethod
+    fun setVolume(volume: Float, callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            musicService.setVolume(volume)
+            callback.resolve(null)
+        }
+    }
+
+    @ReactMethod
+    fun getVolume(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            callback.resolve(musicService.getVolume())
+        }
+    }
+
+    @ReactMethod
+    fun setRate(rate: Float, callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            musicService.setRate(rate)
+            callback.resolve(null)
+        }
+    }
+
+    @ReactMethod
+    fun getRate(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            callback.resolve(musicService.getRate())
+        }
+    }
+
+    @ReactMethod
+    fun setRepeatMode(mode: Int, callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            musicService.setRepeatMode(RepeatMode.fromOrdinal(mode))
+            callback.resolve(null)
+        }
+    }
+
+    @ReactMethod
+    fun getRepeatMode(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            callback.resolve(musicService.getRepeatMode().ordinal)
+        }
+    }
+
+    @ReactMethod
+    fun getTrack(index: Int, callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            if (index >= 0 && index < musicService.tracks.size) {
+                callback.resolve(musicService.tracks[index].originalItem?.let { Arguments.fromBundle(it) })
+            } else {
+                callback.resolve(null)
+            }
+        }
+    }
+
+    @ReactMethod
+    fun getQueue(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            callback.resolve(Arguments.fromList(musicService.tracks.map { it.originalItem }))
+        }
+    }
+
+    @ReactMethod
+    fun getCurrentTrack(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+            val currentTrackIndex = musicService.getCurrentTrackIndex()
+            if (currentTrackIndex >= 0 || currentTrackIndex < musicService.tracks.size) {
+                callback.resolve(currentTrackIndex)
+            } else {
+                callback.resolve(null)
+            }
+        }
+    }
+
+    @ReactMethod
+    fun getDuration(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            callback.resolve(musicService.getDurationInSeconds())
+        }
+    }
+
+    @ReactMethod
+    fun getBufferedPosition(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            callback.resolve(musicService.getBufferedPositionInSeconds())
+        }
+    }
+
+    @ReactMethod
+    fun getPosition(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            callback.resolve(musicService.getPositionInSeconds())
+        }
+    }
+
+    @ReactMethod
+    fun getState(callback: Promise) {
+        scope.launch {
+            if (verifyServiceBoundOrReject(callback)) return@launch
+
+            if (!::musicService.isInitialized) {
+                callback.resolve(State.Idle.ordinal)
+            } else {
+                callback.resolve(musicService.event.stateChange.value.asLibState.state)
+            }
         }
     }
 }
